@@ -1,25 +1,3 @@
-/* TIPOGRAFIA */
-
-@font-face {
-    font-family: "Satoshi";
-    src: url("fonts/Satoshi-Regular.otf") format("woff2");
-    font-weight: 400;
-}
-
-@font-face {
-    font-family: "Satoshi";
-    src: url("fonts/Satoshi-Medium.otf") format("woff2");
-    font-weight: 500;
-}
-
-@font-face {
-    font-family: "Satoshi";
-    src: url("fonts/Satoshi-Bold.otf") format("woff2");
-    font-weight: 700;
-}
-
-/* RESET */
-
 * {
     margin: 0;
     padding: 0;
@@ -30,6 +8,8 @@ html,
 body {
     width: 100%;
     height: 100%;
+    background: transparent;
+    isolation: isolate;
 }
 
 body {
@@ -37,8 +17,26 @@ body {
     font-family: "Cabinet Grotesk", sans-serif;
 }
 
-/* ECRÃ PRINCIPAL */
+#background-container {
+    position: fixed;
+    top: 0;
+    left: 0;
 
+    width: 100%;
+    height: 100%;
+
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+#background-container canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* ECRÃ PRINCIPAL */
 .welcome-screen {
     position: relative;
     width: 100%;
@@ -46,17 +44,12 @@ body {
     min-height: 100dvh;
     overflow: hidden;
 
-    background: linear-gradient(180deg,
-            #C2EB00 0%,
-            #B1AD4B 35%,
-            #A4778C 65%,
-            #8700AF 100%);
+    background: transparent;
 
-    color: #FBEAFF;
+    color: #2E043F;
 }
 
 /* CONTEÚDO CENTRAL */
-
 .welcome-content {
     position: absolute;
     top: 39%;
@@ -90,49 +83,7 @@ body {
     font-weight: 700;
 }
 
-/* BOTÃO CENTRAL */
-.start-button {
-    position: absolute;
-    top: 67%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-
-    padding: 15px 38px;
-
-    border: 2px solid #FBEAFF;
-    border-radius: 50px;
-
-    color: #FBEAFF;
-    background: transparent;
-
-    font-family: "Satoshi", sans-serif;
-    font-size: 18px;
-    font-weight: 700;
-    text-decoration: none;
-
-    cursor: pointer;
-    transition: background 0.3s ease,
-        color 0.3s ease,
-        transform 0.3s ease;
-}
-
-.start-button:hover {
-    background: #FBEAFF;
-    color: #8700AF;
-    transform: translate(-50%, -50%) scale(1.05);
-}
-
-.start-button:focus-visible {
-    outline: 3px solid white;
-    outline-offset: 5px;
-}
-
 /* INTERAÇÃO INFERIOR */
-
 .interaction-area {
     position: absolute;
     left: 50%;
@@ -155,10 +106,7 @@ body {
     font-weight: 700;
 }
 
-/* CÍRCULO */
-
 /* CÍRCULO DE PROGRESSO */
-
 .progress-container {
     width: 100px;
     height: 100px;
@@ -175,14 +123,14 @@ body {
 /* Contorno de fundo */
 .progress-background {
     fill: none;
-    stroke: rgba(255, 235, 255, 0.45);
+    stroke: rgba(46, 4, 63, 0.45);
     stroke-width: 4;
 }
 
 /* Contorno que acompanha a proximidade */
 .progress-foreground {
     fill: none;
-    stroke: #FFFFFF;
+    stroke: #2E043F;
     stroke-width: 4;
     stroke-linecap: round;
 

@@ -1,21 +1,3 @@
-/*@font-face {
-    font-family: "Satoshi";
-    src: url("fonts/Satoshi-Regular.woff2") format("woff2");
-    font-weight: 400;
-}
-
-@font-face {
-    font-family: "Satoshi";
-    src: url("fonts/Satoshi-Medium.woff2") format("woff2");
-    font-weight: 500;
-}
-
-@font-face {
-    font-family: "Satoshi";
-    src: url("fonts/Satoshi-Bold.woff2") format("woff2");
-    font-weight: 700;
-}*/
-
 * {
     margin: 0;
     padding: 0;
@@ -27,12 +9,33 @@ body {
     height: 100vh;
     overflow: hidden;
     font-family: "Satoshi", sans-serif;
-    background: linear-gradient(to bottom, #C0E211, #A711E2);
+    background: transparent;
+    isolation: isolate;
+}
+
+#background-container {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+#background-container canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
 #sketch-container {
+    position: fixed;
+    inset: 0;
     width: 100%;
     height: 100%;
+    z-index: 1;
+    background: transparent;
 }
 
 canvas {

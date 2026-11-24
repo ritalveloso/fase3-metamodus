@@ -1,13 +1,9 @@
-
 import {
   FaceDetector,
   FilesetResolver
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs";
 
-// =================================
 // CONFIGURAÇÃO
-// =================================
-
 // Proporção do rosto relativamente à largura da câmara
 const FACE_FAR = 0.10;
 const FACE_NEAR = 0.30;
@@ -29,10 +25,7 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 progressCircle.style.strokeDasharray = CIRCUMFERENCE;
 progressCircle.style.strokeDashoffset = CIRCUMFERENCE;
 
-// =================================
 // VARIÁVEIS
-// =================================
-
 let video;
 let faceDetector;
 
@@ -47,10 +40,7 @@ let lastVideoTime = -1;
 
 let debugElement = null;
 
-// =================================
 // INICIALIZAR
-// =================================
-
 async function init() {
   try {
 
@@ -119,10 +109,7 @@ async function init() {
   }
 }
 
-// =================================
 // CALCULAR PROXIMIDADE
-// =================================
-
 function calculateProximity() {
 
   if (!faceDetector || video.readyState < 2) {
@@ -179,34 +166,25 @@ function calculateProximity() {
   }
 }
 
-// =================================
 // ATUALIZAR CÍRCULO
-// =================================
-
 function updateCircle() {
-
   const offset = CIRCUMFERENCE * (1 - progress);
-
   progressCircle.style.strokeDashoffset = offset;
 }
 
-// =================================
 // VERIFICAR CONCLUSÃO
-// =================================
-
-
 function checkCompletion() {
 
   if (completed) return;
 
   // Considerar o círculo completo a partir de 99%
-  if (progress >= 0.99 && targetProgress >= 0.99) {
+  if (progress >= 0.98 && targetProgress >= 0.98) {
 
     if (fullSince === -1) {
       fullSince = performance.now();
     }
 
-    // Aguardar 600 ms
+    // Aguardar 250 ms
     if (performance.now() - fullSince >= COMPLETION_DELAY) {
 
       completed = true;
@@ -221,16 +199,11 @@ function checkCompletion() {
     }
 
   } else {
-
     fullSince = -1;
   }
 }
 
-
-// =================================
 // ANIMAÇÃO
-// =================================
-
 function animate() {
 
   if (completed) return;
@@ -255,10 +228,7 @@ function animate() {
   requestAnimationFrame(animate);
 }
 
-// =================================
 // DEBUG
-// =================================
-
 function updateDebug() {
 
   if (!debugElement) return;
@@ -269,10 +239,7 @@ function updateDebug() {
     "%";
 }
 
-// =================================
-// TECLAS
-// =================================
-
+//TECLAS
 document.addEventListener("keydown", (event) => {
 
   // D = ativar/desativar debug
@@ -312,9 +279,4 @@ document.addEventListener("keydown", (event) => {
     updateCircle();
   }
 });
-
-// =================================
-// COMEÇAR
-// =================================
-
 init();
