@@ -7,18 +7,18 @@ import {
 // CONFIGURAÇÕES
 // =================================
 
-const FACE_FAR = 0.10;
-const FACE_NEAR = 0.30;
-
-const SMOOTHING = 0.07;
-const COMPLETION_DELAY = 250;
-
-// Zona neutra no centro do ecrã
+// Zona neutra no centro
 const CENTER_MARGIN = 0.08;
 
+// Tempo necessário para selecionar (ms)
+const SELECTION_TIME = 2000;
+
+// Tempo necessário para esvaziar (ms)
+const RESET_TIME = 600;
+
 // Páginas de destino
-const CONTINUE_PAGE = "camisola.html";
-const NEW_PAGE = "camisola.html";
+const CONTINUE_PAGE = "/camisola/camisola.html";
+const NEW_PAGE = "/camisola/camisola.html";
 
 // =================================
 // ELEMENTOS HTML
@@ -40,14 +40,11 @@ let faceDetector;
 let continueProgress = 0;
 let newProgress = 0;
 
-let continueTarget = 0;
-let newTarget = 0;
+let activeOption = null;
+let completed = false;
 
 let lastVideoTime = -1;
-
-let selectedOption = null;
-let fullSince = -1;
-let completed = false;
+let lastFrameTime = 0;
 
 // =================================
 // INICIALIZAR CÂMARA
@@ -110,16 +107,17 @@ async function init() {
 }
 
 // =================================
-// DETETAR POSIÇÃO E PROXIMIDADE
+// DETETAR POSIÇÃO HORIZONTAL
 // =================================
 
-function calculateProximity() {
+function detectPosition() {
 
-    if (!faceDetector || video.readyState < 2) {
-        continueTarget = 0;
-        newTarget = 0;
+    if (!faceDetector || !video || video.readyState < 2) {
+        activeOption = null;
         return;
     }
+
+    // Evitar processar o mesmo fotograma
 
     if (video.currentTime === lastVideoTime) {
         return;
@@ -134,11 +132,13 @@ function calculateProximity() {
 
     const faces = results.detections || [];
 
-    continueTarget = 0;
-    newTarget = 0;
+    // Se não existir ninguém à frente da câmara
 
     if (faces.length === 0) {
+
+        activeOption = null;
         return;
+
     }
 
     // Identificar o maior rosto
@@ -157,20 +157,7 @@ function calculateProximity() {
 
     const box = largestFace.boundingBox;
 
-    // Calcular proximidade
-
-    const faceRatio = box.width / video.videoWidth;
-
-    let proximity =
-        (faceRatio - FACE_FAR) /
-        (FACE_NEAR - FACE_FAR);
-
-    proximity = Math.max(
-        0,
-        Math.min(1, proximity)
-    );
-
-    // Calcular posição horizontal do rosto
+    // Centro horizontal do rosto
 
     const faceCenterX =
         box.originX + box.width / 2;
@@ -184,8 +171,7 @@ function calculateProximity() {
 
     if (normalizedX < 0.5 - CENTER_MARGIN) {
 
-        continueTarget = proximity;
-        newTarget = 0;
+        activeOption = "continue";
 
     }
 
@@ -193,8 +179,7 @@ function calculateProximity() {
 
     else if (normalizedX > 0.5 + CENTER_MARGIN) {
 
-        newTarget = proximity;
-        continueTarget = 0;
+        activeOption = "new";
 
     }
 
@@ -202,10 +187,58 @@ function calculateProximity() {
 
     else {
 
-        continueTarget = 0;
-        newTarget = 0;
+        activeOption = null;
 
     }
+}
+
+// =================================
+// PREENCHER PROGRESSIVAMENTE
+// =================================
+
+function updateProgress(deltaTime) {
+
+    const increase = deltaTime / SELECTION_TIME;
+    const decrease = deltaTime / RESET_TIME;
+
+    // Opção esquerda
+
+    if (activeOption === "continue") {
+
+        continueProgress += increase;
+        newProgress -= decrease;
+
+    }
+
+    // Opção direita
+
+    else if (activeOption === "new") {
+
+        newProgress += increase;
+        continueProgress -= decrease;
+
+    }
+
+    // Zona neutra ou ausência de rosto
+
+    else {
+
+        continueProgress -= decrease;
+        newProgress -= decrease;
+
+    }
+
+    // Limitar os valores entre 0 e 1
+
+    continueProgress = Math.max(
+        0,
+        Math.min(1, continueProgress)
+    );
+
+    newProgress = Math.max(
+        0,
+        Math.min(1, newProgress)
+    );
 }
 
 // =================================
@@ -229,44 +262,21 @@ function checkCompletion() {
 
     if (completed) return;
 
-    let currentOption = null;
-
     if (
-        continueProgress >= 0.99 &&
-        continueTarget >= 0.99
+        activeOption === "continue" &&
+        continueProgress >= 1
     ) {
 
-        currentOption = "continue";
-
-    } else if (
-        newProgress >= 0.99 &&
-        newTarget >= 0.99
-    ) {
-
-        currentOption = "new";
+        selectOption("continue");
 
     }
 
-    if (currentOption === null) {
-
-        selectedOption = null;
-        fullSince = -1;
-
-        return;
-    }
-
-    if (selectedOption !== currentOption) {
-
-        selectedOption = currentOption;
-        fullSince = performance.now();
-
-    }
-
-    if (
-        performance.now() - fullSince >= COMPLETION_DELAY
+    else if (
+        activeOption === "new" &&
+        newProgress >= 1
     ) {
 
-        selectOption(currentOption);
+        selectOption("new");
 
     }
 }
@@ -286,6 +296,8 @@ function selectOption(option) {
     if (option === "continue") {
 
         continueProgress = 1;
+        newProgress = 0;
+
         continueCard.classList.add("selected");
 
         destination = CONTINUE_PAGE;
@@ -293,6 +305,8 @@ function selectOption(option) {
     } else {
 
         newProgress = 1;
+        continueProgress = 0;
+
         newCard.classList.add("selected");
 
         destination = NEW_PAGE;
@@ -301,7 +315,7 @@ function selectOption(option) {
 
     updateBorders();
 
-    // Guardar a opção escolhida
+    // Guardar opção escolhida
 
     sessionStorage.setItem("creationMode", option);
 
@@ -328,23 +342,36 @@ function selectOption(option) {
 // ANIMAÇÃO
 // =================================
 
-function animate() {
+function animate(currentTime) {
 
     if (completed) return;
 
-    calculateProximity();
+    if (lastFrameTime === 0) {
 
-    continueProgress +=
-        (continueTarget - continueProgress) * SMOOTHING;
+        lastFrameTime = currentTime;
 
-    newProgress +=
-        (newTarget - newProgress) * SMOOTHING;
+    }
+
+    const deltaTime = Math.min(
+        currentTime - lastFrameTime,
+        100
+    );
+
+    lastFrameTime = currentTime;
+
+    detectPosition();
+
+    updateProgress(deltaTime);
 
     updateBorders();
 
     checkCompletion();
 
-    requestAnimationFrame(animate);
+    if (!completed) {
+
+        requestAnimationFrame(animate);
+
+    }
 }
 
 // =================================
