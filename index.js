@@ -195,7 +195,7 @@ function checkCompletion() {
 
       console.log("Experiência iniciada!");
 
-      window.location.href = "camisola/camisola.html";
+      window.location.href = "escolha/escolha.html";
     }
 
   } else {
