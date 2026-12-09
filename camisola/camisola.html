@@ -8,6 +8,15 @@
     <link rel="stylesheet" href="camisola.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.10/p5.min.js"></script>
     <script src="https://unpkg.com/ml5@1/dist/ml5.min.js"></script>
+    <!-- Three.js -->
+    <script type="importmap">
+{
+    "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+    }
+}
+</script>
 </head>
 
 <body>
@@ -17,6 +26,7 @@
     <main id="sketch-container"></main>
     <script src="camisola.js"></script>
     <script src="../background.js"></script>
+    <script type="module" src="../scripts/scene3d.js"></script>
 </body>
 
 </html>
