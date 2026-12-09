@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 const container = document.getElementById("scene-container");
 
@@ -57,11 +58,18 @@ scene.add(directionalLight);
 // =================================
 
 const loader = new GLTFLoader();
+const dracoLoader = new DRACOLoader();
+
+dracoLoader.setDecoderPath(
+    'https://www.gstatic.com/draco/versioned/decoders/1.5.7/'
+);
+
+loader.setDRACOLoader(dracoLoader);
 
 let manequim;
 
 loader.load(
-    "../modelos/manequim.glb",
+    "../modelos/manequim_camisola.glb",
 
     function (gltf) {
 
