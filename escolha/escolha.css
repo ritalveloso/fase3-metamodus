@@ -1,17 +1,3 @@
-/*@font-face {
-    font-family: "Satoshi";
-    src: url("fonts/Satoshi-Regular.woff2") format("woff2");
-    font-weight: 400;
-}
-
-@font-face {
-    font-family: "Satoshi";
-    src: url("fonts/Satoshi-Bold.woff2") format("woff2");
-    font-weight: 700;
-}*/
-
-/* CONFIGURAÇÕES GERAIS */
-
 :root {
     --text-color: #2E043F;
     --card-color: rgba(243, 232, 247, 0.9);
