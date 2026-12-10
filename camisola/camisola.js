@@ -1,3 +1,4 @@
+
 let video;
 let handPose;
 let hands = [];
@@ -5,51 +6,37 @@ let hands = [];
 let modelReady = false;
 let cameraReady = false;
 
-// Dimensões da câmara
 const CAM_W = 640;
 const CAM_H = 480;
 
-//camisola
-let shirtCenterX;
-let shirtCenterY;
+// Comprimento das mangas
+const MIN_LENGTH = 0.2;
+const MAX_LENGTH = 1.0;
 
-let shoulderX;
-let shoulderY;
+let leftLength = 1.0;
+let rightLength = 1.0;
 
-// Manga direita
-let sleeveEndX;
-let sleeveEndY;
-// Manga esquerda
-let leftSleeveEndX;
-let leftSleeveEndY;
+// Interação
+const GRAB_RADIUS = 65;
+const PINCH_CLOSE = 0.30;
+const PINCH_OPEN = 0.45;
+const MOVEMENT_SMOOTHING = 0.35;
 
-// Manga que está a ser manipulada
-// null, "left" ou "right"
 let activeSleeve = null;
-
-const INITIAL_LENGTH = 230;
-const MIN_LENGTH = 180;
-const MAX_LENGTH = 430;
-
-const GRAB_RADIUS = 85;
-
-//gesto
 let isPinching = false;
 let isDragging = false;
 
-let grabOffsetX = 0;
-let grabOffsetY = 0;
-
-const PINCH_CLOSE = 0.30;
-const PINCH_OPEN = 0.45;
+let grabOffset = 0;
 
 let thumbTip = null;
 let indexTip = null;
 
-//suavização
-const MOVEMENT_SMOOTHING = 0.35;
+let leftAxis = null;
+let rightAxis = null;
 
-// Estado da experiência
+let leftEnd = null;
+let rightEnd = null;
+
 let statusMessage = "A preparar a experiência...";
 
 function preload() {
@@ -57,10 +44,19 @@ function preload() {
 }
 
 function setup() {
-  createCanvas(windowWidth, windowHeight);
-  pixelDensity(1);
 
-  updateGarmentPosition();
+  const canvas = createCanvas(windowWidth, windowHeight);
+
+  canvas.id("interaction-canvas");
+  canvas.parent(document.body);
+
+  canvas.elt.style.position = "fixed";
+  canvas.elt.style.top = "0";
+  canvas.elt.style.left = "0";
+  canvas.elt.style.zIndex = "30";
+  canvas.elt.style.pointerEvents = "none";
+
+  pixelDensity(1);
 
   statusMessage = "A iniciar a câmara...";
 
@@ -68,14 +64,12 @@ function setup() {
 
     cameraReady = true;
 
-    console.log("Câmara pronta!");
-
     handPose.detectStart(video, gotHands);
 
     modelReady = true;
 
-    fill("#F3E8F7");
-    statusMessage = "Junta o polegar e o indicador para agarrar a manga.";
+    statusMessage =
+      "Junta o polegar e o indicador para agarrar a manga.";
 
     console.log("Deteção de mãos iniciada!");
   });
@@ -88,82 +82,131 @@ function gotHands(results) {
   hands = results || [];
 }
 
+// =================================
+// CICLO PRINCIPAL
+// =================================
+
 function draw() {
+
   clear();
-  // Atualizar a posição da camisola
-  updateGarmentPosition();
-  // Processar a mão detetada
+
+  updateSleevePositions();
+
   if (modelReady && cameraReady && hands.length > 0) {
+
     processHand();
+
   } else {
 
     thumbTip = null;
     indexTip = null;
 
-    // Se a mão desaparecer durante o movimento,
-    // a manga fica na última posição.
     if (isDragging) {
-
-      isDragging = false;
-      isPinching = false;
-
       statusMessage = "Manga fixada.";
-
-    } else if (hands.length === 0 && modelReady) {
-
-      isPinching = false;
     }
+
+    isDragging = false;
+    isPinching = false;
+    activeSleeve = null;
   }
 
-  drawInterface();
-  drawGarment();
-  drawHandTracking();
+  updateSleevePositions();
 
+  drawInterface();
+  drawSleeveIndicators();
+  drawHandTracking();
   drawInstructions();
 }
 
-function updateGarmentPosition() {
-  shirtCenterX = width / 2;
-  shirtCenterY = height * 0.49;
+// =================================
+// POSIÇÃO DAS MANGAS 3D
+// =================================
 
-  shoulderX = shirtCenterX + 105;
-  shoulderY = shirtCenterY - 125;
+function updateSleevePositions() {
 
-  // Manga direita
-  if (sleeveEndX === undefined) {
-    sleeveEndX = shoulderX + INITIAL_LENGTH;
-    sleeveEndY = shirtCenterY - 65;
+  if (!window.obterEixoManga) return;
+
+  leftAxis = window.obterEixoManga("left");
+  rightAxis = window.obterEixoManga("right");
+
+  if (leftAxis) {
+
+    leftEnd = {
+      x: lerp(
+        leftAxis.inicio.x,
+        leftAxis.fim.x,
+        leftLength
+      ),
+      y: lerp(
+        leftAxis.inicio.y,
+        leftAxis.fim.y,
+        leftLength
+      )
+    };
   }
 
-  // Manga esquerda
-  if (leftSleeveEndX === undefined) {
-    leftSleeveEndX = shirtCenterX - 105 - INITIAL_LENGTH;
-    leftSleeveEndY = shirtCenterY - 65;
+  if (rightAxis) {
+
+    rightEnd = {
+      x: lerp(
+        rightAxis.inicio.x,
+        rightAxis.fim.x,
+        rightLength
+      ),
+      y: lerp(
+        rightAxis.inicio.y,
+        rightAxis.fim.y,
+        rightLength
+      )
+    };
   }
 }
 
+// =================================
+// PROJETAR A MÃO NO EIXO DO BRAÇO
+// =================================
+
+function projectOnAxis(x, y, axis) {
+
+  const dx = axis.fim.x - axis.inicio.x;
+  const dy = axis.fim.y - axis.inicio.y;
+
+  const lengthSquared = dx * dx + dy * dy;
+
+  if (lengthSquared < 1) return 1;
+
+  return (
+    (x - axis.inicio.x) * dx +
+    (y - axis.inicio.y) * dy
+  ) / lengthSquared;
+}
+
+// =================================
 // PROCESSAR A MÃO
+// =================================
+
 function processHand() {
+
   const hand = hands[0];
 
-  // Obter os pontos dos dedos
   thumbTip = getHandPoint(hand, "thumb_tip", 4);
   indexTip = getHandPoint(hand, "index_finger_tip", 8);
 
-  const indexMCP = getHandPoint(hand, "index_finger_mcp", 5);
-  const pinkyMCP = getHandPoint(hand, "pinky_mcp", 17);
+  const indexMCP = getHandPoint(
+    hand, "index_finger_mcp", 5
+  );
 
-  // Verificar se todos os pontos existem
-  if (
-    !thumbTip ||
-    !indexTip ||
-    !indexMCP ||
-    !pinkyMCP
-  ) {
+  const pinkyMCP = getHandPoint(
+    hand, "pinky_mcp", 17
+  );
+
+  if (!thumbTip || !indexTip || !indexMCP || !pinkyMCP) {
+    isDragging = false;
+    isPinching = false;
+    activeSleeve = null;
     return;
   }
 
-  // Distância entre polegar e indicador
   const fingerDistance = dist(
     thumbTip.x,
     thumbTip.y,
@@ -171,7 +214,6 @@ function processHand() {
     indexTip.y
   );
 
-  // Largura da palma
   const palmWidth = dist(
     indexMCP.x,
     indexMCP.y,
@@ -181,179 +223,152 @@ function processHand() {
 
   if (palmWidth < 1) return;
 
-  // Normalizar a distância entre os dedos
   const pinchRatio = fingerDistance / palmWidth;
 
-  // Ponto médio entre os dedos
   const pinchX = (thumbTip.x + indexTip.x) / 2;
   const pinchY = (thumbTip.y + indexTip.y) / 2;
 
-  // Converter coordenadas da câmara para o ecrã
-  // Inverter horizontalmente para funcionar como espelho
-  const handX = map(
-    pinchX,
-    0,
-    CAM_W,
-    width,
-    0
-  );
+  // Coordenadas espelhadas
+  const handX = map(pinchX, 0, CAM_W, width, 0);
+  const handY = map(pinchY, 0, CAM_H, 0, height);
 
-  const handY = map(
-    pinchY,
-    0,
-    CAM_H,
-    0,
-    height
-  );
-
-  // DETETAR GESTO DE PINÇA
   const wasPinching = isPinching;
 
   if (!isPinching && pinchRatio < PINCH_CLOSE) {
+
     isPinching = true;
+
   } else if (isPinching && pinchRatio > PINCH_OPEN) {
+
     isPinching = false;
   }
 
-  // AGARRAR UMA DAS MANGAS
-  // Só agarra quando os dedos passam de abertos a juntos
-  if (isPinching && !wasPinching && !isDragging) {
-
-    const distanceRight = dist(
-      handX, handY,
-      sleeveEndX, sleeveEndY
-    );
+  // Agarrar a manga
+  if (
+    isPinching &&
+    !wasPinching &&
+    !isDragging &&
+    leftEnd &&
+    rightEnd &&
+    leftAxis &&
+    rightAxis
+  ) {
 
     const distanceLeft = dist(
       handX, handY,
-      leftSleeveEndX, leftSleeveEndY
+      leftEnd.x, leftEnd.y
+    );
+
+    const distanceRight = dist(
+      handX, handY,
+      rightEnd.x, rightEnd.y
     );
 
     if (
-      distanceRight < GRAB_RADIUS ||
-      distanceLeft < GRAB_RADIUS
+      distanceLeft < GRAB_RADIUS ||
+      distanceRight < GRAB_RADIUS
     ) {
 
-      // Escolher a manga mais próxima
       activeSleeve =
-        distanceLeft < distanceRight ? "left" : "right";
+        distanceLeft < distanceRight
+          ? "left"
+          : "right";
+
+      const axis = activeSleeve === "left"
+        ? leftAxis
+        : rightAxis;
+
+      const currentLength = activeSleeve === "left"
+        ? leftLength
+        : rightLength;
+
+      grabOffset = currentLength -
+        projectOnAxis(handX, handY, axis);
 
       isDragging = true;
 
-      const endX = activeSleeve === "left"
-        ? leftSleeveEndX
-        : sleeveEndX;
-
-      const endY = activeSleeve === "left"
-        ? leftSleeveEndY
-        : sleeveEndY;
-
-      grabOffsetX = endX - handX;
-      grabOffsetY = endY - handY;
-
-      statusMessage = "Manga agarrada! Puxa para esticar.";
+      statusMessage =
+        "Manga agarrada! Ajusta o comprimento.";
     }
   }
 
-  // ARRASTAR A MANGA SELECIONADA
+  // Arrastar a manga
   if (isDragging && isPinching && activeSleeve) {
 
-    let targetX = handX + grabOffsetX;
-    let targetY = handY + grabOffsetY;
+    const axis = activeSleeve === "left"
+      ? leftAxis
+      : rightAxis;
 
-    if (activeSleeve === "right") {
+    if (!axis) return;
 
-      targetX = constrain(
-        targetX,
-        shoulderX + MIN_LENGTH,
-        shoulderX + MAX_LENGTH
-      );
+    let targetLength =
+      projectOnAxis(handX, handY, axis) + grabOffset;
 
-      targetY = constrain(
-        targetY,
-        shoulderY - 20,
-        shoulderY + 220
-      );
+    targetLength = constrain(
+      targetLength,
+      MIN_LENGTH,
+      MAX_LENGTH
+    );
 
-      sleeveEndX = lerp(
-        sleeveEndX,
-        targetX,
+    if (activeSleeve === "left") {
+
+      leftLength = lerp(
+        leftLength,
+        targetLength,
         MOVEMENT_SMOOTHING
       );
 
-      sleeveEndY = lerp(
-        sleeveEndY,
-        targetY,
-        MOVEMENT_SMOOTHING
-      );
+      window.mangaEsquerda?.(leftLength);
 
     } else {
 
-      const leftShoulderX = shirtCenterX - 105;
-
-      targetX = constrain(
-        targetX,
-        leftShoulderX - MAX_LENGTH,
-        leftShoulderX - MIN_LENGTH
-      );
-
-      targetY = constrain(
-        targetY,
-        shoulderY - 20,
-        shoulderY + 220
-      );
-
-      leftSleeveEndX = lerp(
-        leftSleeveEndX,
-        targetX,
+      rightLength = lerp(
+        rightLength,
+        targetLength,
         MOVEMENT_SMOOTHING
       );
 
-      leftSleeveEndY = lerp(
-        leftSleeveEndY,
-        targetY,
-        MOVEMENT_SMOOTHING
-      );
+      window.mangaDireita?.(rightLength);
     }
 
-    statusMessage = "Puxa a manga para a posição desejada.";
+    statusMessage =
+      "Arrasta para alongar ou encurtar a manga.";
   }
 
-  // LARGAR A MANGA
+  // Largar a manga
   if (!isPinching && isDragging) {
 
     isDragging = false;
     activeSleeve = null;
 
-    statusMessage = "Manga fixada! Podes continuar a criar.";
+    statusMessage =
+      "Manga fixada! Podes continuar a criar.";
   }
 }
 
+// =================================
 // OBTER PONTOS DA MÃO
+// =================================
+
 function getHandPoint(hand, pointName, fallbackIndex) {
-  // Formato atual do ml5.js
+
   if (hand[pointName]) {
     return hand[pointName];
   }
 
-  // Procurar nos keypoints
   if (hand.keypoints) {
 
     const namedPoint = hand.keypoints.find(
       point => point.name === pointName
     );
 
-    if (namedPoint) {
-      return namedPoint;
-    }
+    if (namedPoint) return namedPoint;
 
-    // Utilizar índice como alternativa
     if (hand.keypoints[fallbackIndex]) {
       return hand.keypoints[fallbackIndex];
     }
   }
 
-  // Formato alternativo
   if (hand.landmarks && hand.landmarks[fallbackIndex]) {
 
     const point = hand.landmarks[fallbackIndex];
@@ -367,90 +382,45 @@ function getHandPoint(hand, pointName, fallbackIndex) {
   return null;
 }
 
-// DESENHAR A CAMISOLA
-function drawGarment() {
-  push();
-  translate(shirtCenterX, shirtCenterY);
-  //stroke(75, 35, 100);
-  strokeWeight(2.5);
-  fill(255);
+// =================================
+// INDICADORES DAS MANGAS
+// =================================
 
-  // CORPO DA CAMISOLA
-  beginShape();
-  vertex(-105, -145);
-  vertex(-65, -125);
-  vertex(-40, -95);
-  vertex(40, -95);
-  vertex(65, -125);
-  vertex(105, -145);
-  vertex(140, -35);
-  vertex(140, 185);
-  vertex(-140, 185);
-  vertex(-140, -35);
-  endShape(CLOSE);
+function drawSleeveIndicators() {
 
-  // MANGA ESQUERDA DINÂMICA
-  const localLeftX = leftSleeveEndX - shirtCenterX;
-  const localLeftY = leftSleeveEndY - shirtCenterY;
-
-  beginShape();
-  vertex(-105, -145);
-  vertex(-185, -110);
-  // Extremidade superior
-  vertex(localLeftX, localLeftY - 25);
-  // Extremidade inferior
-  vertex(localLeftX, localLeftY + 25);
-  // Parte inferior da manga
-  vertex(localLeftX + 65, localLeftY + 20);
-  vertex(-110, -100);
-  endShape(CLOSE);
-
-  // MANGA DIREITA DINÂMICA
-  const localEndX = sleeveEndX - shirtCenterX;
-  const localEndY = sleeveEndY - shirtCenterY;
-
-  beginShape();
-
-  // Ligação ao ombro
-  vertex(105, -145);
-  vertex(185, -110);
-
-  // Extremidade superior
-  vertex(localEndX, localEndY - 25);
-
-  // Extremidade inferior
-  vertex(localEndX, localEndY + 25);
-
-  // Parte inferior da manga
-  vertex(localEndX - 65, localEndY + 20);
-  vertex(110, -100);
-  endShape(CLOSE);
-  //costura da manga direita
-  //stroke(190, 170, 200);
-  strokeWeight(1.5);
-  line(150, -105, localEndX - 30, localEndY);
-
-  // Costura da manga esquerda
-  line(-150, -105, localLeftX + 30, localLeftY);
-  pop();
-
-  // INDICADORES DAS EXTREMIDADES
-  noFill();
-  stroke(135, 70, 170, 130);
-  strokeWeight(2);
-
-  // Manga direita
-  if (activeSleeve !== "right") {
-    circle(sleeveEndX, sleeveEndY, 22);
-  }
-
-  // Manga esquerda
-  if (activeSleeve !== "left") {
-    circle(leftSleeveEndX, leftSleeveEndY, 22);
-  }
+  drawSleevePoint(leftEnd, "left");
+  drawSleevePoint(rightEnd, "right");
 }
 
+function drawSleevePoint(point, side) {
+
+  if (!point) return;
+
+  push();
+
+  const selected = activeSleeve === side;
+
+  noFill();
+
+  stroke(selected ? "#421CEB" : "#FFFFFF");
+  strokeWeight(selected ? 3 : 2);
+
+  circle(point.x, point.y, selected ? 34 : 24);
+
+  noStroke();
+  fill(selected ? "#421CEB" : "#FFFFFF");
+
+  circle(point.x, point.y, 7);
+
+  pop();
+}
+
+// =================================
+// INTERFACE
+// =================================
+
 function drawInterface() {
+
   noStroke();
   textFont("Satoshi");
   textAlign(CENTER, CENTER);
@@ -465,10 +435,15 @@ function drawInterface() {
   textStyle(NORMAL);
   textSize(16);
 
-  text("Molda a tua peça através dos gestos da mão", width / 2, 88);
+  text(
+    "Molda a tua peça através dos gestos da mão",
+    width / 2,
+    88
+  );
 }
 
 function drawInstructions() {
+
   noStroke();
 
   textFont("Satoshi");
@@ -482,70 +457,66 @@ function drawInstructions() {
   text(statusMessage, width / 2, height - 55);
 }
 
+// =================================
+// FEEDBACK DA MÃO
+// =================================
+
 function drawHandTracking() {
+
   if (!thumbTip || !indexTip) return;
-  // Polegar
+
   const thumbX = map(thumbTip.x, 0, CAM_W, width, 0);
   const thumbY = map(thumbTip.y, 0, CAM_H, 0, height);
 
-  // Indicador
   const indexX = map(indexTip.x, 0, CAM_W, width, 0);
   const indexY = map(indexTip.y, 0, CAM_H, 0, height);
 
-  // Linha entre os dedos
   stroke(isPinching ? "#A711E2" : "#888888");
   strokeWeight(3);
 
   line(thumbX, thumbY, indexX, indexY);
 
-  // Polegar
   noStroke();
 
   fill("#E64B75");
   circle(thumbX, thumbY, 15);
 
-  // Indicador
   fill("#421CEB");
   circle(indexX, indexY, 15);
 
-  // Indicador central da pinça
   if (isPinching) {
 
     fill("#A711E2");
 
-    circle((thumbX + indexX) / 2, (thumbY + indexY) / 2, 12);
+    circle(
+      (thumbX + indexX) / 2,
+      (thumbY + indexY) / 2,
+      12
+    );
   }
 }
 
+// =================================
+// REDIMENSIONAMENTO
+// =================================
+
 function windowResized() {
-  const oldCenterX = shirtCenterX;
-  const oldCenterY = shirtCenterY;
-
-  const rightOffsetX = sleeveEndX - oldCenterX;
-  const rightOffsetY = sleeveEndY - oldCenterY;
-
-  const leftOffsetX = leftSleeveEndX - oldCenterX;
-  const leftOffsetY = leftSleeveEndY - oldCenterY;
-
   resizeCanvas(windowWidth, windowHeight);
-
-  updateGarmentPosition();
-
-  sleeveEndX = shirtCenterX + rightOffsetX;
-  sleeveEndY = shirtCenterY + rightOffsetY;
-
-  leftSleeveEndX = shirtCenterX + leftOffsetX;
-  leftSleeveEndY = shirtCenterY + leftOffsetY;
 }
 
+// =================================
+// RESET
+// =================================
+
 function keyPressed() {
+
   if (key === "r" || key === "R") {
-    // Manga direita
-    sleeveEndX = shoulderX + INITIAL_LENGTH;
-    sleeveEndY = shirtCenterY - 65;
-    // Manga esquerda
-    leftSleeveEndX = shirtCenterX - 105 - INITIAL_LENGTH;
-    leftSleeveEndY = shirtCenterY - 65;
+
+    leftLength = 1.0;
+    rightLength = 1.0;
+
+    window.mangaEsquerda?.(1);
+    window.mangaDireita?.(1);
 
     isDragging = false;
     isPinching = false;

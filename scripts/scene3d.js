@@ -2,6 +2,12 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
+import {
+    prepararCamisola,
+    alterarMangaEsquerda,
+    alterarMangaDireita
+} from "./garment.js";
+
 const container = document.getElementById("scene-container");
 
 const scene = new THREE.Scene();
@@ -13,8 +19,8 @@ const camera = new THREE.PerspectiveCamera(
     100
 );
 
-camera.position.set(0, 0, 5);
-camera.lookAt(0, 0, 0);
+camera.position.set(0, 0.6, 2);
+camera.lookAt(0, 0.6, 0);
 
 const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -69,7 +75,7 @@ loader.setDRACOLoader(dracoLoader);
 let manequim;
 
 loader.load(
-    "../modelos/manequim_camisola.glb",
+    "../modelos/manequim_camisola_corte.glb",
 
     function (gltf) {
 
@@ -89,6 +95,13 @@ loader.load(
                 console.log("Número de ossos:", object.skeleton.bones.length);
             }
 
+            if (
+                object.isSkinnedMesh &&
+                object.name.toLowerCase().includes("camisola_corte")
+            ) {
+                prepararCamisola(object);
+            }
+
         });
 
         scene.add(manequim);
@@ -106,6 +119,7 @@ loader.load(
 
         // Centrar o modelo
         manequim.position.sub(center.multiplyScalar(scale));
+        manequim.position.y -= 0.2;
 
         console.log("Modelo humano carregado!");
     },
@@ -146,5 +160,61 @@ window.addEventListener("resize", () => {
     renderer.setSize(width, height);
 
 });
+
+window.mangaEsquerda = alterarMangaEsquerda;
+window.mangaDireita = alterarMangaDireita;
+
+window.obterEixoManga = function (lado) {
+
+    if (!manequim) return null;
+
+    let camisola = null;
+
+    manequim.traverse(object => {
+        if (
+            object.isSkinnedMesh &&
+            object.name.toLowerCase().includes("camisola_corte")
+        ) {
+            camisola = object;
+        }
+    });
+
+    if (!camisola) return null;
+
+    const bones = camisola.skeleton.bones;
+    const suffix = lado === "left" ? "l" : "r";
+
+    const ombro = bones.find(bone =>
+        bone.name.toLowerCase().endsWith("upperarm_" + suffix)
+    );
+
+    const pulso = bones.find(bone =>
+        bone.name.toLowerCase().endsWith("hand_" + suffix)
+    );
+
+    if (!ombro || !pulso) return null;
+
+    const rect = renderer.domElement.getBoundingClientRect();
+
+    function projetar(osso) {
+
+        const pos = osso.getWorldPosition(
+            new THREE.Vector3()
+        );
+
+        pos.project(camera);
+
+        return {
+            x: rect.left + (pos.x + 1) / 2 * rect.width,
+            y: rect.top + (1 - pos.y) / 2 * rect.height
+        };
+    }
+
+    return {
+        inicio: projetar(ombro),
+        fim: projetar(pulso)
+    };
+};
+
 
 console.log("Cena 3D criada com sucesso!");
