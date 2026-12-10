@@ -1,36 +1,31 @@
+
 <!DOCTYPE html>
 <html lang="pt">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Homepage</title>
+    <title>Meta-Modus — Bem-vindo</title>
+
     <link rel="stylesheet" href="index.css">
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.10/p5.min.js"></script>
 </head>
 
 <body>
-    <div id="background-container"></div>
-    <main class="welcome-screen">
-        <section class="welcome-content">
-            <h1>BEM-VINDO,</h1>
-            <h2>Diogo</h2>
-            <p class="subtitle">
-                A tua criação começa aqui.
-            </p>
-        </section>
 
-        <section class="interaction-area">
-            <p>Aproxima-te para começares.</p>
-            <div class="progress-container">
-                <svg class="progress-svg" viewBox="0 0 100 100">
-                    <circle class="progress-background" cx="50" cy="50" r="44" />
-                    <circle id="progress-circle" class="progress-foreground" cx="50" cy="50" r="44" />
-                </svg>
-            </div>
+    <div id="background-container"></div>
+
+    <main class="welcome-screen">
+        <h1 class="logo">meta-modus</h1>
+        <section class="welcome-content">
+            <h1>BEM-VINDO</h1>
+            <h2>Diogo</h2>
         </section>
     </main>
-    <script type="module" src="index.js"></script>
+
     <script src="background.js"></script>
+    <script src="index.js"></script>
+
 </body>
 </html>
