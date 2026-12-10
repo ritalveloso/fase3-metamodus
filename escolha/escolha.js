@@ -18,7 +18,7 @@ const RESET_TIME = 600;
 
 // Páginas de destino
 const CONTINUE_PAGE = "../camisola/camisola.html";
-const NEW_PAGE = "../camisola/camisola.html";
+const NEW_PAGE = "../nova/nova.html";
 
 // =================================
 // ELEMENTOS HTML
